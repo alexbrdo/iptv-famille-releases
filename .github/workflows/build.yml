@@ -212,7 +212,13 @@ jobs:
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           ipa_size=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets \
             -q '.assets[] | select(.name=="IPTV-Famille.ipa") | .size')
-          if [ -z "$ipa_size" ]; then echo "Pas de .ipa : pas de source.json"; exit 0; fi
+          if [ -z "$ipa_size" ]; then
+            # Pas d'iPhone dans cette version (Mac de GitHub satures) : on reprend la source de
+            # la version precedente, sinon l'adresse .../latest/download/source.json serait cassee.
+            echo "Pas de .ipa : on garde la source de la version precedente"
+            gh release download -R "$GITHUB_REPOSITORY" -p source.json -O source.json || true
+            exit 0
+          fi
           NAME="${{ needs.prepare.outputs.name }}" BUILD="${{ needs.prepare.outputs.build }}" \
           BASE="$base" SIZE="$ipa_size" REPO="$GITHUB_REPOSITORY" python3 - <<'PY'
           import json, os, datetime
