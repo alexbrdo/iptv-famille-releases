@@ -204,9 +204,56 @@ jobs:
           }, open("latest.json", "w"), ensure_ascii=False, indent=1)
           PY
           cat latest.json
+      # Source SideStore : l'iPhone voit les nouvelles versions dans SideStore (My Apps > Update).
+      # Adresse a ajouter une fois dans SideStore (onglet Sources) :
+      # https://github.com/alexbrdo/iptv-famille-releases/releases/latest/download/source.json
+      - name: source.json (SideStore)
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          ipa_size=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets \
+            -q '.assets[] | select(.name=="IPTV-Famille.ipa") | .size')
+          if [ -z "$ipa_size" ]; then echo "Pas de .ipa : pas de source.json"; exit 0; fi
+          NAME="${{ needs.prepare.outputs.name }}" BUILD="${{ needs.prepare.outputs.build }}" \
+          BASE="$base" SIZE="$ipa_size" REPO="$GITHUB_REPOSITORY" python3 - <<'PY'
+          import json, os, datetime
+          icon = "https://raw.githubusercontent.com/" + os.environ["REPO"] + "/main/icon.png"
+          notes = open("notes.txt").read().strip()
+          json.dump({
+              "name": "IPTV Famille",
+              "identifier": "com.alex.iptvFamille.source",
+              "subtitle": "Le lecteur IPTV de la famille",
+              "iconURL": icon,
+              "website": "https://github.com/" + os.environ["REPO"],
+              "tintColor": "#8B5CF6",
+              "apps": [{
+                  "name": "IPTV Famille",
+                  "bundleIdentifier": "com.alex.iptvFamille",
+                  "developerName": "Alex",
+                  "subtitle": "Le lecteur IPTV de la famille",
+                  "localizedDescription": "Lecteur IPTV familial : profils, reprise de lecture synchronisee, telechargements.",
+                  "iconURL": icon,
+                  "tintColor": "#8B5CF6",
+                  "category": "entertainment",
+                  "screenshots": [],
+                  "versions": [{
+                      "version": os.environ["NAME"],
+                      "buildVersion": os.environ["BUILD"],
+                      "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                      "localizedDescription": notes,
+                      "downloadURL": os.environ["BASE"] + "/IPTV-Famille.ipa",
+                      "size": int(os.environ["SIZE"]),
+                      "minOSVersion": "15.0",
+                  }],
+                  "appPermissions": {"entitlements": [], "privacy": {}},
+              }],
+              "news": [],
+          }, open("source.json", "w"), ensure_ascii=False, indent=1)
+          PY
+          cat source.json
       - name: Publication
         run: |
           gh release upload "$TAG" latest.json -R "$GITHUB_REPOSITORY" --clobber
+          if [ -f source.json ]; then gh release upload "$TAG" source.json -R "$GITHUB_REPOSITORY" --clobber; fi
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
           # On garde les 5 dernieres versions (triees par date de PUBLICATION : createdAt est
           # la date du commit du depot public, identique pour toutes les versions)
